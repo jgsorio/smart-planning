@@ -13,11 +13,11 @@ class Round extends Model
 
     public const REVEALED = 'revealed';
 
-    protected $fillable = ['room_id', 'title', 'status', 'revealed_at'];
+    protected $fillable = ['room_id', 'title', 'status', 'deck', 'revealed_at'];
 
     protected function casts(): array
     {
-        return ['revealed_at' => 'datetime'];
+        return ['revealed_at' => 'datetime', 'deck' => 'array'];
     }
 
     public function room(): BelongsTo
@@ -33,6 +33,12 @@ class Round extends Model
     public function isRevealed(): bool
     {
         return $this->status === self::REVEALED;
+    }
+
+    /** @return list<string> Cartas desta rodada. */
+    public function cards(): array
+    {
+        return $this->deck ?? config('planning.deck');
     }
 
     /**
@@ -78,7 +84,7 @@ class Round extends Model
         $average = round($values->avg(), 1);
 
         // Carta mais próxima da média; em caso de empate, a maior (postura conservadora).
-        $suggestion = collect(config('planning.deck'))
+        $suggestion = collect($this->cards())
             ->filter(fn ($c) => is_numeric($c))
             ->sort(fn ($a, $b) => [abs($a - $average), -$a] <=> [abs($b - $average), -$b])
             ->first();

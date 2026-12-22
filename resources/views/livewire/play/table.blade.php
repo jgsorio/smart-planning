@@ -21,7 +21,7 @@
         </p>
 
         <div class="flex flex-wrap justify-center gap-2">
-            @foreach (config('planning.deck') as $card)
+            @foreach ($round->cards() as $card)
                 <button type="button" wire:key="deck-{{ $card }}" wire:click="vote('{{ $card }}')" @disabled($round->isRevealed())
                     class="grid h-20 w-14 place-items-center rounded-xl text-2xl font-black shadow-lg transition duration-150
                         {{ $myVote === $card ? '-translate-y-3 bg-amber-300 text-slate-950 ring-4 ring-amber-400' : 'bg-white text-slate-900 hover:-translate-y-1.5' }}

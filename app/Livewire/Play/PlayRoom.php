@@ -78,7 +78,7 @@ class PlayRoom extends Component
         $me = $this->me();
         $round = $this->room->rounds()->latest('id')->first();
 
-        if (! $me || ! $round || $round->isRevealed() || ! in_array($value, config('planning.deck'), true)) {
+        if (! $me || ! $round || $round->isRevealed() || ! in_array($value, $round->cards(), true)) {
             return;
         }
 

@@ -10,7 +10,12 @@ use Illuminate\Support\Str;
 
 class Room extends Model
 {
-    protected $fillable = ['user_id', 'name'];
+    protected $fillable = ['user_id', 'name', 'deck'];
+
+    protected function casts(): array
+    {
+        return ['deck' => 'array'];
+    }
 
     protected static function booted(): void
     {
@@ -19,7 +24,7 @@ class Room extends Model
         });
 
         static::created(function (Room $room) {
-            $room->rounds()->create();
+            $room->rounds()->create(['deck' => $room->deck]);
         });
     }
 

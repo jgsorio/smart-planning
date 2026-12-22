@@ -47,6 +47,33 @@
             </section>
 
             <section class="rounded-2xl bg-slate-900 p-4 ring-1 ring-white/10">
+                <h2 class="mb-2 text-sm font-semibold text-slate-300">Cartas do jogo</h2>
+
+                <div class="flex gap-4 text-sm">
+                    <label class="flex items-center gap-2"><input type="radio" wire:model.live="deckType" value="fibonacci" class="accent-emerald-500"> Fibonacci</label>
+                    <label class="flex items-center gap-2"><input type="radio" wire:model.live="deckType" value="custom" class="accent-emerald-500"> Personalizada</label>
+                </div>
+
+                @if ($deckType === 'custom')
+                    <div class="mt-3 flex flex-wrap gap-1.5">
+                        @foreach (config('planning.custom_cards') as $card)
+                            <label wire:key="pick-{{ $card }}" class="cursor-pointer">
+                                <input type="checkbox" wire:model="customCards" value="{{ $card }}" class="peer sr-only">
+                                <span class="grid h-11 w-9 place-items-center rounded-lg bg-slate-800 text-sm font-bold text-slate-400 ring-1 ring-white/10 peer-checked:bg-white peer-checked:text-slate-900 peer-focus-visible:ring-2 peer-focus-visible:ring-emerald-400">{{ $card }}</span>
+                            </label>
+                        @endforeach
+                    </div>
+                @else
+                    <p class="mt-3 text-xs text-slate-400">{{ implode(' · ', config('planning.deck')) }}</p>
+                @endif
+
+                @error('customCards') <p class="mt-2 text-sm text-rose-400">{{ $message }}</p> @enderror
+                @if (session('deck')) <p class="mt-2 text-sm text-emerald-400">{{ session('deck') }}</p> @endif
+
+                <button wire:click="saveDeck" class="mt-3 w-full rounded-lg bg-white/10 py-2 text-sm hover:bg-white/20">Aplicar cartas</button>
+            </section>
+
+            <section class="rounded-2xl bg-slate-900 p-4 ring-1 ring-white/10">
                 <h2 class="mb-2 text-sm font-semibold text-slate-300">Participantes ({{ $participants->count() }})</h2>
                 <ul class="space-y-1.5 text-sm">
                     @forelse ($seats as $seat)

@@ -169,4 +169,58 @@ class PlanningPokerTest extends TestCase
 
         $this->asPlayer($room, $ana)->assertSee('Sentar à mesa');
     }
+
+    public function test_custom_deck_is_applied_to_players(): void
+    {
+        $po = User::factory()->create();
+        $room = $this->room($po);
+        $ana = $this->seat($room, 'Ana');
+        $bob = $this->seat($room, 'Bob');
+        $this->asPlayer($room, $ana)->call('vote', '4'); // ainda Fibonacci: recusado
+        $this->asPlayer($room, $bob)->call('vote', '13');
+
+        Livewire::actingAs($po)->test(RoomShow::class, ['room' => $room])
+            ->set('deckType', 'custom')->set('customCards', ['5', '1', '4', '2', '3'])
+            ->call('saveDeck')->assertHasNoErrors();
+
+        $round = $room->rounds()->first();
+        $this->assertSame(['1', '2', '3', '4', '5'], $round->cards());
+        $this->assertSame(0, $round->votes()->count()); // o voto "13" saiu do baralho
+
+        $player = $this->asPlayer($room, $ana)->assertSeeHtml("vote('4')")->assertDontSeeHtml("vote('13')");
+        $player->call('vote', '13');
+        $this->assertSame(0, $round->votes()->count());
+        $player->call('vote', '4');
+        $this->assertSame('4', $round->votes()->first()->value);
+    }
+
+    public function test_changing_deck_keeps_revealed_rounds_and_applies_to_the_next(): void
+    {
+        $po = User::factory()->create();
+        $room = $this->room($po);
+        $this->asPlayer($room, $this->seat($room, 'Ana'))->call('vote', '13');
+        $admin = Livewire::actingAs($po)->test(RoomShow::class, ['room' => $room]);
+
+        $admin->call('reveal')->set('deckType', 'custom')->set('customCards', ['1', '2'])->call('saveDeck');
+
+        $first = $room->rounds()->with('votes')->oldest('id')->first();
+        $this->assertSame('13', $first->stats()['suggestion']);
+
+        $admin->call('nextRound');
+        $this->assertSame(['1', '2'], $room->rounds()->latest('id')->first()->cards());
+
+        $admin->set('deckType', 'fibonacci')->call('saveDeck');
+        $this->assertSame(config('planning.deck'), $room->rounds()->latest('id')->first()->cards());
+    }
+
+    public function test_custom_deck_needs_at_least_two_valid_cards(): void
+    {
+        $po = User::factory()->create();
+        $room = $this->room($po);
+        $admin = Livewire::actingAs($po)->test(RoomShow::class, ['room' => $room])->set('deckType', 'custom');
+
+        $admin->set('customCards', ['1'])->call('saveDeck')->assertHasErrors('customCards');
+        $admin->set('customCards', ['1', '999'])->call('saveDeck')->assertHasErrors('customCards.1');
+        $this->assertNull($room->fresh()->deck);
+    }
 }
