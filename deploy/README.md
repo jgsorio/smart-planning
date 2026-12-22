@@ -26,8 +26,9 @@ chmod 600 /opt/smart-planning/.env
 
 ## 3. Chave SSH do deploy (uma vez)
 ```bash
-ssh-keygen -t ed25519 -f deploy_key -C github-deploy -N ""
-ssh-copy-id -i deploy_key.pub ubuntu@ELASTIC_IP      # ou cole a .pub em ~/.ssh/authorized_keys
+# fora do repositório, para a chave privada não ser commitada
+ssh-keygen -t ed25519 -f ~/.ssh/deploy_key -C github-deploy -N ""
+ssh-copy-id -i ~/.ssh/deploy_key.pub -o IdentityFile=~/.ssh/smart-planning.pem ubuntu@ELASTIC_IP
 ssh-keyscan -H ELASTIC_IP                              # saída = EC2_SSH_KNOWN_HOSTS
 ```
 
@@ -38,7 +39,7 @@ Settings → Environments → crie **production** (opcional: exija aprovação m
 |---|---|
 | `EC2_HOST` | Elastic IP ou hostname |
 | `EC2_USER` | usuário SSH (`ubuntu`) |
-| `EC2_SSH_KEY` | conteúdo da chave **privada** `deploy_key` |
+| `EC2_SSH_KEY` | conteúdo da chave **privada** `~/.ssh/deploy_key` |
 | `EC2_SSH_KNOWN_HOSTS` | saída do `ssh-keyscan -H` |
 
 O push da imagem usa o `GITHUB_TOKEN` automático (nenhum PAT necessário). Pacotes GHCR novos nascem
