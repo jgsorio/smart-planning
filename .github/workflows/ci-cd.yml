@@ -109,7 +109,9 @@ jobs:
       - name: Subir nova versão
         run: |
           ssh "$SSH_TARGET" "cd $DEPLOY_DIR \
-            && sed -i -e '/^APP_IMAGE=/d' -e '\$a APP_IMAGE=${{ needs.build.outputs.image }}' .env \
+            && sed -i '/^APP_IMAGE=/d' .env \
+            && sed -i -e '\$a\\' .env \
+            && echo 'APP_IMAGE=${{ needs.build.outputs.image }}' >> .env \
             && docker compose pull app \
             && docker compose up -d --remove-orphans \
             && docker logout ghcr.io"
