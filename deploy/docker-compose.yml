@@ -28,9 +28,10 @@ services:
     volumes:
       - mysql-data:/var/lib/mysql
     healthcheck:
-      test: ["CMD-SHELL", "mysqladmin ping -h localhost -p$$MYSQL_PASSWORD -u$$MYSQL_USER"]
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -p$$MYSQL_PASSWORD -u$$MYSQL_USER"]
       interval: 5s
       retries: 20
+      start_period: 120s
 
   caddy:
     image: caddy:2
