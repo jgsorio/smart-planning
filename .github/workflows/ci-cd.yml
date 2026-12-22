@@ -1,0 +1,127 @@
+name: CI/CD
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Testes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, pdo_sqlite, pdo_mysql, zip
+          coverage: none
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Cache do Composer
+        uses: actions/cache@v4
+        with:
+          path: ~/.composer/cache
+          key: composer-${{ hashFiles('composer.lock') }}
+
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      - run: npm ci
+      - run: npm run build
+      - run: cp .env.example .env && php artisan key:generate
+      - name: Estilo (Pint)
+        run: vendor/bin/pint --test
+      - name: Testes
+        run: php artisan test
+
+  build:
+    name: Imagem Docker
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image: ${{ steps.ref.outputs.image }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Referência da imagem (GHCR exige minúsculas)
+        id: ref
+        run: echo "image=ghcr.io/${GITHUB_REPOSITORY,,}:${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build e push (amd64 + arm64)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.ref.outputs.image }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  deploy:
+    name: Deploy AWS
+    needs: build
+    runs-on: ubuntu-latest
+    environment: production
+    concurrency: deploy-production
+    env:
+      DEPLOY_DIR: /opt/smart-planning
+      SSH_TARGET: ${{ secrets.EC2_USER }}@${{ secrets.EC2_HOST }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configurar SSH
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "${{ secrets.EC2_SSH_KEY }}" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          printf '%s\n' "${{ secrets.EC2_SSH_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+          printf 'Host *\n  IdentityFile ~/.ssh/id_deploy\n  StrictHostKeyChecking yes\n' > ~/.ssh/config
+
+      - name: Enviar arquivos de deploy
+        run: scp deploy/docker-compose.yml deploy/Caddyfile deploy/backup.sh "$SSH_TARGET:$DEPLOY_DIR/"
+
+      - name: Login no GHCR na VM
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | ssh "$SSH_TARGET" "docker login ghcr.io -u ${{ github.actor }} --password-stdin"
+
+      - name: Subir nova versão
+        run: |
+          ssh "$SSH_TARGET" "cd $DEPLOY_DIR \
+            && sed -i -e '/^APP_IMAGE=/d' -e '\$a APP_IMAGE=${{ needs.build.outputs.image }}' .env \
+            && docker compose pull app \
+            && docker compose up -d --remove-orphans \
+            && docker logout ghcr.io"
+
+      - name: Aguardar saúde do app
+        run: |
+          ssh "$SSH_TARGET" "cd $DEPLOY_DIR && export APP_IMAGE='${{ needs.build.outputs.image }}' \
+            && for i in \$(seq 1 30); do \
+                 [ \"\$(docker inspect -f '{{.State.Health.Status}}' \$(docker compose ps -q app))\" = healthy ] && exit 0; \
+                 sleep 4; \
+               done; docker compose logs --tail 80 app; exit 1"
+
+      - name: Limpar imagens antigas
+        if: success()
+        run: ssh "$SSH_TARGET" "docker image prune -f"
