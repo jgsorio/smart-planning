@@ -28,4 +28,4 @@ Ajuste `APP_URL` no `.env` para a URL real: é ela que forma o link público da 
 - Os votos só saem do servidor depois de revelados (`Round::seats()`).
 - Baralho e tempo de "ausente" em `config/planning.php`.
 - Testes: `php artisan test`.
-- Deploy (GitHub Actions → AWS EC2): veja `deploy/README.md`.
+- Deploy (GitHub Actions → OCI): veja `deploy/README.md`.

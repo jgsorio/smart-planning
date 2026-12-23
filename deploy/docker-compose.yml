@@ -1,9 +1,13 @@
-# Roda na instância EC2 em /opt/smart-planning (copiado pelo pipeline a cada deploy).
+# Roda no servidor OCI em /opt/smart-planning (copiado pelo pipeline a cada deploy).
 # Variáveis vêm do .env desse mesmo diretório (veja deploy/.env.production.example).
 services:
   app:
     image: ${APP_IMAGE:?defina APP_IMAGE}
     restart: unless-stopped
+    networks:
+      default:
+      web:
+        aliases: [smart-planning]
     env_file: .env
     depends_on:
       mysql:
@@ -17,7 +21,7 @@ services:
 
   mysql:
     image: mysql:8.4
-    # enxuto para caber em instância de 1 GB (t3.micro)
+    # enxuto para caber em pouca memória
     command: --performance-schema=OFF --innodb-buffer-pool-size=128M --max-connections=50
     restart: unless-stopped
     environment:
@@ -33,22 +37,10 @@ services:
       retries: 20
       start_period: 120s
 
-  caddy:
-    image: caddy:2
-    restart: unless-stopped
-    ports:
-      - "80:80"
-      - "443:443"
-    environment:
-      DOMAIN: ${DOMAIN:?}
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy-data:/data
-      - caddy-config:/config
-    depends_on:
-      - app
-
 volumes:
   mysql-data:
-  caddy-data:
-  caddy-config:
+
+# rede do Caddy compartilhado (infra/), que publica as portas 80 e 443
+networks:
+  web:
+    external: true
