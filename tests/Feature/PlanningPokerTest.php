@@ -223,4 +223,56 @@ class PlanningPokerTest extends TestCase
         $admin->set('customCards', ['1', '999'])->call('saveDeck')->assertHasErrors('customCards.1');
         $this->assertNull($room->fresh()->deck);
     }
+
+    public function test_player_throws_at_a_colleague_and_it_reaches_the_other_screens(): void
+    {
+        $po = User::factory()->create();
+        $room = $this->room($po);
+        $ana = $this->seat($room, 'Ana');
+        $bob = $this->seat($room, 'Bob');
+
+        $this->asPlayer($room, $ana)->call('react', 'tomato', $bob->id);
+
+        $this->assertDatabaseHas('reactions', ['participant_id' => $ana->id, 'target_id' => $bob->id, 'type' => 'tomato']);
+        $expected = [['id' => $room->reactions()->first()->id, 'from' => $ana->id, 'to' => $bob->id, 'type' => 'tomato']];
+        $this->asPlayer($room, $bob)->assertViewHas('reactions', $expected);
+        Livewire::actingAs($po)->test(RoomShow::class, ['room' => $room])->assertViewHas('reactions', $expected);
+
+        $this->travel(config('planning.reaction_window') + 1)->seconds();
+        $this->asPlayer($room, $bob)->assertViewHas('reactions', []);
+    }
+
+    public function test_invalid_reactions_are_ignored(): void
+    {
+        $room = $this->room();
+        $ana = $this->seat($room, 'Ana');
+        $bob = $this->seat($room, 'Bob');
+        $stranger = $this->seat($this->room(), 'Zed');
+
+        // Antes dos demais: o cookie de teste do Livewire vale para as chamadas seguintes.
+        Livewire::test(PlayRoom::class, ['room' => $room])->call('react', 'laugh'); // não sentou
+        $this->assertDatabaseCount('reactions', 0);
+
+        $this->asPlayer($room, $ana)
+            ->call('react', 'tomato', $stranger->id) // outra sala
+            ->call('react', 'tomato', $ana->id) // em si mesmo
+            ->call('react', 'tomato') // arremesso sem alvo
+            ->call('react', 'laugh', $bob->id) // reação com alvo
+            ->call('react', 'bomb', $bob->id);
+
+        $this->assertDatabaseCount('reactions', 0);
+    }
+
+    public function test_reactions_have_a_cooldown_and_old_ones_are_pruned(): void
+    {
+        $room = $this->room();
+        $player = $this->asPlayer($room, $this->seat($room, 'Ana'));
+
+        $player->call('react', 'laugh')->call('react', 'clap');
+        $this->assertSame(['laugh'], $room->reactions()->pluck('type')->all());
+
+        $this->travel(2)->minutes();
+        $player->call('react', 'party');
+        $this->assertSame(['party'], $room->reactions()->pluck('type')->all());
+    }
 }

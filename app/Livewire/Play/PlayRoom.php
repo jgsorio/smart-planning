@@ -5,6 +5,7 @@ namespace App\Livewire\Play;
 use App\Models\Participant;
 use App\Models\Room;
 use Illuminate\Support\Facades\Cookie;
+use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -94,6 +95,28 @@ class PlayRoom extends Component
         $round->votes()->updateOrCreate(['participant_id' => $me->id], ['value' => $value]);
     }
 
+    /** Sem $targetId é uma reação do próprio personagem; com ele, um arremesso em um colega. */
+    public function react(string $type, ?int $targetId = null): void
+    {
+        // A tela de quem envia já animou; não precisa redesenhar a mesa.
+        $this->skipRender();
+
+        $me = $this->me();
+
+        if (! $me || ! array_key_exists($type, config($targetId === null ? 'planning.emotes' : 'planning.throws'))) {
+            return;
+        }
+
+        if ($targetId !== null && ($targetId === $me->id || $this->room->participants()->whereKey($targetId)->doesntExist())) {
+            return;
+        }
+
+        RateLimiter::attempt('react:'.$me->id, 1, function () use ($me, $type, $targetId) {
+            $this->room->reactions()->where('created_at', '<', now()->subMinute())->delete();
+            $this->room->reactions()->create(['participant_id' => $me->id, 'target_id' => $targetId, 'type' => $type]);
+        }, config('planning.reaction_cooldown'));
+    }
+
     public function render()
     {
         $me = $this->me();
@@ -113,6 +136,7 @@ class PlayRoom extends Component
             'me' => $me,
             'round' => $round,
             'seats' => $round->seats($this->room->participants()->orderBy('id')->get()),
+            'reactions' => $this->room->recentReactions(),
             'myVote' => $round->votes->firstWhere('participant_id', $me->id)?->value,
         ]);
     }

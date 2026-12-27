@@ -114,6 +114,7 @@ class RoomShow extends Component
         return view('livewire.admin.room-show', [
             'round' => $round,
             'participants' => $this->room->participants()->orderBy('id')->get(),
+            'reactions' => $this->room->recentReactions(),
             'history' => $this->room->rounds()->with('votes')
                 ->where('status', Round::REVEALED)->where('id', '!=', $round->id)
                 ->latest('id')->get(),

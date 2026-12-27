@@ -20,7 +20,7 @@
     </div>
 
     <div class="grid gap-6 lg:grid-cols-[1fr_20rem]">
-        <x-poker-table :seats="$seats" :round="$round" :stats="$stats" :admin="true" />
+        <x-poker-table :seats="$seats" :round="$round" :stats="$stats" :admin="true" :reactions="$reactions" />
 
         <aside class="space-y-4">
             <section class="rounded-2xl bg-slate-900 p-4 ring-1 ring-white/10">

@@ -43,6 +43,22 @@ class Room extends Model
         return $this->hasMany(Participant::class);
     }
 
+    public function reactions(): HasMany
+    {
+        return $this->hasMany(Reaction::class);
+    }
+
+    /** @return list<array{id: int, from: int, to: int|null, type: string}> Envios que as telas ainda devem animar. */
+    public function recentReactions(): array
+    {
+        return $this->reactions()
+            ->where('created_at', '>=', now()->subSeconds(config('planning.reaction_window')))
+            ->orderBy('id')
+            ->get()
+            ->map(fn (Reaction $r) => ['id' => $r->id, 'from' => $r->participant_id, 'to' => $r->target_id, 'type' => $r->type])
+            ->all();
+    }
+
     public function currentRound(): HasOne
     {
         return $this->hasOne(Round::class)->latestOfMany();

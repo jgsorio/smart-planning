@@ -7,7 +7,7 @@
         <button wire:click="leave" wire:confirm="Sair da mesa?" class="rounded-lg bg-white/10 px-3 py-1.5 text-sm hover:bg-white/20">Sair</button>
     </div>
 
-    <x-poker-table :seats="$seats" :round="$round" :stats="$round->isRevealed() ? $round->stats() : null" :me-id="$me->id" />
+    <x-poker-table :seats="$seats" :round="$round" :stats="$round->isRevealed() ? $round->stats() : null" :me-id="$me->id" :reactions="$reactions" />
 
     <div class="rounded-2xl bg-slate-900/80 p-4 ring-1 ring-white/10">
         <p class="mb-3 text-center text-sm text-slate-400">

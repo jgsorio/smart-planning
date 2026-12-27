@@ -10,6 +10,18 @@ return [
     // Participantes sem sinal há mais que isso (segundos) aparecem "ausentes" na mesa.
     'offline_after' => 20,
 
+    // Coisas que se joga em um colega. "paper" e "plane" são desenhados em SVG (resources/js/reactions.js).
+    'throws' => ['paper' => '🧻', 'plane' => '✈️', 'tomato' => '🍅', 'heart' => '❤️', 'flowers' => '💐'],
+
+    // Reações que sobem do próprio personagem.
+    'emotes' => ['laugh' => '😂', 'clap' => '👏', 'think' => '🤔', 'shock' => '😱', 'party' => '🎉', 'coffee' => '☕'],
+
+    // Intervalo mínimo entre dois envios da mesma pessoa (segundos).
+    'reaction_cooldown' => 2,
+
+    // Por quanto tempo um envio ainda é entregue às outras telas (segundos).
+    'reaction_window' => 10,
+
     // Duração do cookie de identificação do participante (minutos).
     'cookie_minutes' => 60 * 24 * 30,
 ];
