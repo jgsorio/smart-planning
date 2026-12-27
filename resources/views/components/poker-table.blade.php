@@ -94,7 +94,7 @@
                         title="Remover da mesa">×</button>
                 @endif
             </div>
-            <span class="-mt-[1.6cqw] max-w-full truncate rounded-full bg-slate-900/90 px-[1.6cqw] py-[.3cqw] text-[max(10px,1.9cqw)] font-medium text-white shadow">
+            <span class="relative -mt-[1.6cqw] max-w-full truncate rounded-full bg-slate-900/90 px-[1.6cqw] py-[.3cqw] text-[max(10px,1.9cqw)] font-medium text-white shadow">
                 {{ $seat['name'] }}{{ $seat['id'] === $meId ? ' (você)' : '' }}
             </span>
         </div>
